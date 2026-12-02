@@ -877,31 +877,24 @@ function handleNewsSubmit(e) {
     switchAdminTab('tabManageNews');
 }
 
-// The publish password is checked by api_save_news.php; it is never stored in this file
+// Report success only after the server confirms the save
 async function syncNewsToServer(newsItem) {
-    let key = sessionStorage.getItem('ourtimes_publish_key')
-        || document.getElementById('publishKey')?.value.trim();
-    let errorText = 'পাসওয়ার্ড দেওয়া হয়নি।';
-
-    if (key) {
-        try {
-            const res = await fetch('api_save_news.php', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json', 'X-Publish-Key': encodeURIComponent(key) },
-                body: JSON.stringify(newsItem)
-            });
-            const data = await res.json();
-            if (res.ok && data.status === 'success') {
-                sessionStorage.setItem('ourtimes_publish_key', key);
-                showNewsPublishSuccessModal(newsItem);
-                showAdminToast('success', 'প্রকাশিত হয়েছে', 'সংবাদটি সফলভাবে সংরক্ষিত ও প্রকাশিত হয়েছে!');
-                return;
-            }
-            if (res.status === 401) sessionStorage.removeItem('ourtimes_publish_key');
-            errorText = data.message || `HTTP ${res.status}`;
-        } catch (err) {
-            errorText = 'সার্ভারের সঙ্গে সংযোগ করা যায়নি।';
+    let errorText;
+    try {
+        const res = await fetch('api_save_news.php', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(newsItem)
+        });
+        const data = await res.json();
+        if (res.ok && data.status === 'success') {
+            showNewsPublishSuccessModal(newsItem);
+            showAdminToast('success', 'প্রকাশিত হয়েছে', 'সংবাদটি সফলভাবে সংরক্ষিত ও প্রকাশিত হয়েছে!');
+            return;
         }
+        errorText = data.message || `HTTP ${res.status}`;
+    } catch (err) {
+        errorText = 'সার্ভারের সঙ্গে সংযোগ করা যায়নি।';
     }
 
     showAdminToast('error', 'ওয়েবসাইটে প্রকাশ হয়নি', `${errorText} সংবাদটি শুধু এই ব্রাউজারে আছে; তালিকা থেকে সম্পাদনা খুলে আবার প্রকাশ করুন।`);

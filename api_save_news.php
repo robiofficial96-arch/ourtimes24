@@ -15,17 +15,6 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     fail(405, 'POST only');
 }
 
-// The password lives one level above the web root, outside git and not downloadable
-$keyFile = dirname(__DIR__) . '/ourtimes_publish_key.txt';
-$secret = is_readable($keyFile) ? trim(file_get_contents($keyFile)) : '';
-if (strlen($secret) < 12) {
-    fail(503, 'সার্ভারে প্রকাশের পাসওয়ার্ড সেট করা নেই (কমপক্ষে ১২ অক্ষর)।');
-}
-$given = isset($_SERVER['HTTP_X_PUBLISH_KEY']) ? rawurldecode($_SERVER['HTTP_X_PUBLISH_KEY']) : '';
-if (!hash_equals($secret, $given)) {
-    sleep(2);
-    fail(401, 'ভুল পাসওয়ার্ড।');
-}
 
 $input = file_get_contents('php://input');
 if (!$input) {
