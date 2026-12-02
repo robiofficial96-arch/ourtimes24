@@ -880,7 +880,7 @@ function handleNewsSubmit(e) {
 // The publish password is checked by api_save_news.php; it is never stored in this file
 async function syncNewsToServer(newsItem) {
     let key = sessionStorage.getItem('ourtimes_publish_key')
-        || prompt('সার্ভারে প্রকাশের পাসওয়ার্ড দিন:');
+        || document.getElementById('publishKey')?.value.trim();
     let errorText = 'পাসওয়ার্ড দেওয়া হয়নি।';
 
     if (key) {
