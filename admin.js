@@ -103,10 +103,10 @@ function showNewsPublishSuccessModal(newsItem) {
         titleEl.textContent = `"${newsItem.title}"`;
     }
     if (viewLink && newsItem) {
-        viewLink.href = `article?id=${encodeURIComponent(newsItem.id)}`;
+        viewLink.href = `article.html?id=${encodeURIComponent(newsItem.id)}`;
     }
     if (photocardLink && newsItem) {
-        photocardLink.href = `photocard?newsId=${encodeURIComponent(newsItem.id)}`;
+        photocardLink.href = `photocard.html?newsId=${encodeURIComponent(newsItem.id)}`;
     }
 
     modal.style.display = 'flex';
@@ -578,101 +578,6 @@ function applyAuthorBylineRules(user) {
     }
 }
 
-function populateAuthorOptions() {
-    const select = document.getElementById('newsAuthorSelect');
-    if (!select) return;
-
-    const currentVal = select.value;
-    const users = UserStore.getActiveUsers();
-
-    // Group users by role
-    const subeditors = users.filter(u => u.roleKey === 'subeditor');
-    const reporters = users.filter(u => u.roleKey === 'reporter');
-    const correspondents = users.filter(u => u.roleKey === 'correspondent');
-
-    let html = `
-        <optgroup label="বার্তা বিভাগ ও সাধারণ বাইলাইন">
-            <option value="desk_ourtimes">আওয়ার টাইমস২৪ ডেস্ক</option>
-            <option value="special_rep">বিশেষ প্রতিনিধি</option>
-            <option value="own_rep">নিজস্ব প্রতিবেদক</option>
-            <option value="court_rep">আদালত প্রতিবেদক</option>
-            <option value="sports_rep">খেলাধুলা বিভাগ</option>
-        </optgroup>
-    `;
-
-    if (users.length > 0) {
-        html += `<optgroup label="নিবন্ধিত সাংবাদিক ও লেখকবৃন্দ">`;
-        users.forEach(u => {
-            html += `<option value="user_${u.id}">${u.name} (${u.role})</option>`;
-        });
-        html += `</optgroup>`;
-    }
-
-    html += `
-        <optgroup label="কাস্টম বাইলাইন">
-            <option value="custom">অন্যান্য / সরাসরি নাম লিখুন...</option>
-        </optgroup>
-    `;
-
-    select.innerHTML = html;
-    if (currentVal && select.querySelector(`option[value="${currentVal}"]`)) {
-        select.value = currentVal;
-    }
-}
-
-function handleAuthorSelectChange() {
-    const select = document.getElementById('newsAuthorSelect');
-    const input = document.getElementById('newsAuthor');
-    const avatarInput = document.getElementById('newsAuthorAvatar');
-    const idInput = document.getElementById('newsAuthorId');
-    if (!select || !input) return;
-
-    const val = select.value;
-
-    if (val === 'custom') {
-        input.value = '';
-        input.readOnly = false;
-        input.focus();
-        if (avatarInput) avatarInput.value = '';
-        if (idInput) idInput.value = '';
-        updateAuthorAvatarPreview('');
-    } else if (val.startsWith('user_')) {
-        const userId = val.replace('user_', '');
-        const user = UserStore.getById(userId);
-        if (user) {
-            input.value = user.name;
-            input.readOnly = false;
-            if (avatarInput) avatarInput.value = user.avatar || '';
-            if (idInput) idInput.value = user.id;
-            updateAuthorAvatarPreview(user.avatar || '');
-        }
-    } else {
-        const text = select.options[select.selectedIndex].text;
-        input.value = text;
-        input.readOnly = false;
-        if (avatarInput) avatarInput.value = '';
-        if (idInput) idInput.value = '';
-        updateAuthorAvatarPreview('');
-    }
-}
-
-function updateAuthorAvatarPreview(avatarUrl) {
-    const wrap = document.getElementById('authorAvatarPreviewWrap');
-    const img = document.getElementById('authorAvatarPreviewImg');
-    const note = document.getElementById('authorAvatarNote');
-    if (!wrap || !img) return;
-
-    if (avatarUrl) {
-        img.src = avatarUrl;
-        wrap.style.display = 'flex';
-        if (note) note.textContent = 'ব্যবহারকারীর ভেরিফায়েড ছবি যুক্ত হয়েছে';
-    } else {
-        img.src = '';
-        wrap.style.display = 'none';
-        if (note) note.textContent = '';
-    }
-}
-
 // ==========================================
 // 2.5 CATEGORY STORE & DYNAMIC CATEGORY MANAGER
 // ==========================================
@@ -880,6 +785,7 @@ function handleNewsSubmit(e) {
     let authorAvatar = document.getElementById('newsAuthorAvatar')?.value || '';
     const authorId = document.getElementById('newsAuthorId')?.value || '';
     const rawContent = document.getElementById('newsContent').value.trim();
+    const image = document.getElementById('newsImage').value.trim();
     let excerpt = document.getElementById('newsExcerpt').value.trim();
 
     // Auto-generate rich clean excerpt from news content if excerpt field is left empty
@@ -964,19 +870,41 @@ function handleNewsSubmit(e) {
 
     NewsDB.saveNews(newsItem);
 
-    // Sync to server (for Facebook / WhatsApp dynamic SSR crawling)
-    try {
-        fetch('api_save_news.php', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(newsItem)
-        }).catch(() => {});
-    } catch (err) {}
+    // Publish to the server; report success only after the server confirms
+    syncNewsToServer(newsItem);
 
-    showNewsPublishSuccessModal(newsItem);
-    showAdminToast('success', 'প্রকাশিত হয়েছে', 'সংবাদটি সফলভাবে সংরক্ষিত ও প্রকাশিত হয়েছে!');
     resetNewsForm();
     switchAdminTab('tabManageNews');
+}
+
+// The publish password is checked by api_save_news.php; it is never stored in this file
+async function syncNewsToServer(newsItem) {
+    let key = sessionStorage.getItem('ourtimes_publish_key')
+        || prompt('সার্ভারে প্রকাশের পাসওয়ার্ড দিন:');
+    let errorText = 'পাসওয়ার্ড দেওয়া হয়নি।';
+
+    if (key) {
+        try {
+            const res = await fetch('api_save_news.php', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', 'X-Publish-Key': encodeURIComponent(key) },
+                body: JSON.stringify(newsItem)
+            });
+            const data = await res.json();
+            if (res.ok && data.status === 'success') {
+                sessionStorage.setItem('ourtimes_publish_key', key);
+                showNewsPublishSuccessModal(newsItem);
+                showAdminToast('success', 'প্রকাশিত হয়েছে', 'সংবাদটি সফলভাবে সংরক্ষিত ও প্রকাশিত হয়েছে!');
+                return;
+            }
+            if (res.status === 401) sessionStorage.removeItem('ourtimes_publish_key');
+            errorText = data.message || `HTTP ${res.status}`;
+        } catch (err) {
+            errorText = 'সার্ভারের সঙ্গে সংযোগ করা যায়নি।';
+        }
+    }
+
+    showAdminToast('error', 'ওয়েবসাইটে প্রকাশ হয়নি', `${errorText} সংবাদটি শুধু এই ব্রাউজারে আছে; তালিকা থেকে সম্পাদনা খুলে আবার প্রকাশ করুন।`);
 }
 
 let adminSearchQuery = '';
@@ -1061,7 +989,7 @@ function renderNewsTable() {
                                 <img src="${n.image}" style="width: 55px; height: 38px; object-fit: cover; border-radius: 4px; border: 1px solid var(--border-color);" alt="">
                             </td>
                             <td style="padding: 10px 14px; font-weight: 600;">
-                                <a href="article?id=${n.id}" target="_blank" style="color: var(--text-main); line-height: 1.4; display: inline-block;">
+                                <a href="article.html?id=${n.id}" target="_blank" style="color: var(--text-main); line-height: 1.4; display: inline-block;">
                                     ${n.title}
                                 </a>
                                 <div style="margin-top: 4px; display: flex; gap: 6px;">
@@ -1075,7 +1003,7 @@ function renderNewsTable() {
                                 <button class="tool-btn" style="display:inline-flex; padding:6px 10px; margin-right:4px; border-radius:4px; cursor:pointer;" onclick="editNews('${n.id}')" title="সম্পাদনা করুন">
                                     <i class="fa-solid fa-pen-to-square"></i>
                                 </button>
-                                <a href="photocard?title=${encodeURIComponent(n.title)}&cat=${encodeURIComponent(n.category)}&img=${encodeURIComponent(n.image)}" target="_blank" class="tool-btn" style="display:inline-flex; padding:6px 10px; margin-right:4px; color:#059669; border-radius:4px;" title="ফটো কার্ড তৈরি">
+                                <a href="photocard.html?title=${encodeURIComponent(n.title)}&cat=${encodeURIComponent(n.category)}&img=${encodeURIComponent(n.image)}" target="_blank" class="tool-btn" style="display:inline-flex; padding:6px 10px; margin-right:4px; color:#059669; border-radius:4px;" title="ফটো কার্ড তৈরি">
                                     <i class="fa-solid fa-camera"></i>
                                 </a>
                                 <button class="tool-btn" style="display:inline-flex; padding:6px 10px; color:#dc2626; border-radius:4px; cursor:pointer;" onclick="deleteNewsItem('${n.id}')" title="মুছে ফেলুন">
@@ -1097,7 +1025,7 @@ function renderNewsTable() {
                     <div class="mobile-news-top">
                         <img src="${n.image}" class="mobile-news-thumb" alt="">
                         <div class="mobile-news-info">
-                            <a href="article?id=${n.id}" target="_blank" class="mobile-news-title">${n.title}</a>
+                            <a href="article.html?id=${n.id}" target="_blank" class="mobile-news-title">${n.title}</a>
                             <div class="mobile-news-meta">
                                 <span style="color:var(--primary); font-weight:700;">${n.category}</span>
                                 <span>•</span>

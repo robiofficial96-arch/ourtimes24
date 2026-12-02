@@ -2,5 +2,6 @@
 deployment:
   tasks:
     - export DEPLOYPATH=/home2/newourco/ourtimes24.com/
-    - /bin/cp -R * $DEPLOYPATH
+    # Never overwrite news published on the live site
+    - for f in *; do if [ "${f#news_data}" != "$f" ] && [ -e "$DEPLOYPATH$f" ]; then continue; fi; /bin/cp -R "$f" "$DEPLOYPATH"; done
     - /bin/cp .htaccess $DEPLOYPATH 2>/dev/null || true

@@ -353,8 +353,8 @@
     </footer>
 
     <!-- Scripts -->
-    <script src="news_data.js?v=20260912_v10"></script>
-    <script src="app.js?v=20260912_v10"></script>
+    <script src="news_data.js?v=20261202"></script>
+    <script src="app.js?v=20261202"></script>
     <script>
         function openSearchModal() {
             const modal = document.getElementById('searchModal');
@@ -395,7 +395,7 @@
 
             document.getElementById('latestNewsList').innerHTML = all.slice(0, 6).map((n, i) => `
                 <li class="ranked-item">
-                    <a href="article?id=${n.id}" class="ranked-item-link">
+                    <a href="article.html?id=${n.id}" class="ranked-item-link">
                         <div class="rank-thumb-wrapper">
                             <span class="rank-badge-overlay">${rankDigits[i] || (i + 1)}</span>
                             <img src="${n.image}" alt="${n.title}">
@@ -413,7 +413,7 @@
             const mostReadSorted = [...all].reverse().slice(0, 6);
             document.getElementById('mostReadNewsList').innerHTML = mostReadSorted.map((n, i) => `
                 <li class="ranked-item">
-                    <a href="article?id=${n.id}" class="ranked-item-link">
+                    <a href="article.html?id=${n.id}" class="ranked-item-link">
                         <div class="rank-thumb-wrapper">
                             <span class="rank-badge-overlay rank-fire">${rankDigits[i] || (i + 1)}</span>
                             <img src="${n.image}" alt="${n.title}">
