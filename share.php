@@ -56,9 +56,7 @@ try {
             }
         }
     }
-    if (!$found && count($articles) > 0) {
-        $found = $articles[0];
-    }
+    // An unknown id keeps the generic site preview; never show an unrelated article
     if ($found) {
         if (!empty($found['title'])) {
             $pageTitle = htmlspecialchars(trim($found['title']), ENT_QUOTES, 'UTF-8');

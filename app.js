@@ -510,8 +510,8 @@ function handleLiveSearch(query) {
 // ==========================================
 function renderSingleArticle() {
     const params = new URLSearchParams(window.location.search);
-    const id = params.get('id') || 'news-1522';
-    const article = NewsDB.getNewsById(id) || NewsDB.getAllNews()[0];
+    const id = params.get('id');
+    const article = NewsDB.getNewsById(id);
 
     if (!article) {
         const cont = document.getElementById('articleContainer');
